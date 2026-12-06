@@ -2,15 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { getQrCodeUrl, setQrCodeUrl, isAdminMode } from '../../config/contact';
 
 const ContactBlock = () => {
-  const [qrCodeUrl, setQrCodeUrlState] = useState(getQrCodeUrl());
+  const [qrCodeUrl, setQrCodeUrlState] = useState('/qr-default.png');
   const [isAdmin, setIsAdmin] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editUrl, setEditUrl] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
   const [updateMessage, setUpdateMessage] = useState('');
 
-  // 检查管理员模式
+  // 客户端初始化二维码与管理员模式（保持与预渲染一致）
   useEffect(() => {
+    setQrCodeUrlState(getQrCodeUrl());
     setIsAdmin(isAdminMode());
   }, []);
 
@@ -182,8 +183,9 @@ const ContactBlock = () => {
 
         {/* 非管理员模式的提示 */}
         {!isAdmin && (
-          <div className="text-xs text-gray-500">
-            <p>获取最新工具更新和使用技巧</p>
+          <div className="text-xs text-gray-500 space-y-1">
+            <p className="font-medium text-gray-700">公众号：噪点noisepoint</p>
+            <p>回复「打码」免费解锁永久无水印原图</p>
           </div>
         )}
 

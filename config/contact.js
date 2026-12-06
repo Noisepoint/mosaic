@@ -29,19 +29,33 @@ export const contactConfig = {
 
 // 获取当前二维码图片URL
 export const getQrCodeUrl = () => {
-  const stored = localStorage.getItem('qrCodeUrl');
-  return stored || contactConfig.defaultQrCode;
+  if (typeof window === 'undefined') {
+    return contactConfig.defaultQrCode;
+  }
+  try {
+    const stored = window.localStorage.getItem('qrCodeUrl');
+    return stored || contactConfig.defaultQrCode;
+  } catch {
+    return contactConfig.defaultQrCode;
+  }
 }
 
 // 设置二维码图片URL
 export const setQrCodeUrl = (url) => {
-  localStorage.setItem('qrCodeUrl', url);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem('qrCodeUrl', url);
+    } catch {
+      // 忽略受限环境异常
+    }
+  }
   contactConfig.qrCodeUrl = url;
   contactConfig.lastUpdateTime = new Date().toISOString();
 }
 
 // 检查是否为管理员模式
 export const isAdminMode = () => {
+  if (typeof window === 'undefined') return false;
   const params = new URLSearchParams(window.location.search);
   return params.get('admin') === contactConfig.adminToken;
 }

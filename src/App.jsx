@@ -3,18 +3,34 @@ import ImageUploader from './components/ImageUploader';
 import ImagePreview from './components/ImagePreview';
 import MosaicCanvas from './components/MosaicCanvas';
 import Toolbar from './components/Toolbar';
-import ContactBlock from './components/ContactBlock';
-import { useSelectionUndo, useUndoShortcuts } from './hooks/useUndo';
+import ExportModal from './components/ExportModal';
+import SeoContent from './components/SeoContent';
+import { useUndoShortcuts } from './hooks/useUndo';
 import { exportAndDownloadImage } from './utils/exportUtils';
+import { exportGateConfig, isExportUnlocked } from '../config/exportGate';
 import './index.css';
 import { I18nProvider, useI18n } from './i18n.jsx';
 
 function AppInner() {
-  const { t, lang, setLang } = useI18n();
+  const { t } = useI18n();
   const [imageData, setImageData] = useState(null);
   const [currentEffect, setCurrentEffect] = useState('mosaic');
-  const [mosaicSize, setMosaicSize] = useState(10);
-  const [blurRadius, setBlurRadius] = useState(5);
+  const [mosaicSize, setMosaicSize] = useState(24);
+  const [blurRadius, setBlurRadius] = useState(18);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [pendingExportOptions, setPendingExportOptions] = useState(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+  };
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3200);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   // 撤销重做状态管理 - 使用单一状态源
   const [appState, setAppState] = useState({
@@ -113,13 +129,14 @@ function AppInner() {
     redo();
   };
 
-  // 导出图片
-  const handleExport = async (options) => {
+  // 执行实际导出下载
+  const runExport = async (options, { watermark = false, justUnlocked = false } = {}) => {
     if (!imageData || selections.length === 0) {
-      alert('请先选择需要打码的区域');
+      showToast('请先选择需要打码的区域', 'error');
       return;
     }
 
+    setIsExporting(true);
     try {
       const result = await exportAndDownloadImage(
         imageData,
@@ -129,19 +146,48 @@ function AppInner() {
           mosaicSize,
           blurRadius
         },
-        options
+        {
+          ...options,
+          watermark,
+          watermarkText: exportGateConfig.watermarkText
+        }
       );
 
       if (result.success) {
-        console.log('图片导出成功:', result.filename);
-        alert(`导出成功！文件名: ${result.filename}`);
+        setExportModalOpen(false);
+        setPendingExportOptions(null);
+        if (justUnlocked) {
+          showToast('已永久解锁无水印原图，图片开始下载！', 'success');
+        } else if (watermark) {
+          showToast(`导出成功（含角标水印）：${result.filename}`, 'success');
+        } else {
+          showToast(`高清无水印导出成功：${result.filename}`, 'success');
+        }
       } else {
-        alert(`导出失败: ${result.error}`);
+        showToast(`导出失败：${result.error}`, 'error');
       }
     } catch (error) {
       console.error('导出出错:', error);
-      alert('导出失败，请重试');
+      showToast('导出失败，请重试', 'error');
+    } finally {
+      setIsExporting(false);
     }
+  };
+
+  // 点击导出按钮：已解锁或关闭引导时直接下载高清无水印，否则弹出双轨导出弹窗
+  const handleExport = async (options) => {
+    if (!imageData || selections.length === 0) {
+      showToast('请先选择需要打码的区域', 'error');
+      return;
+    }
+
+    if (exportGateConfig.mode === 'off' || isExportUnlocked()) {
+      await runExport(options, { watermark: false });
+      return;
+    }
+
+    setPendingExportOptions(options);
+    setExportModalOpen(true);
   };
 
   return (
@@ -170,17 +216,6 @@ function AppInner() {
             </div>
             <div className="flex items-center space-x-4">
               <div className="text-sm text-gray-500">{t('onlineSubtitle')}</div>
-              <div className="flex items-center space-x-2">
-                <span className="text-sm text-gray-600">{t('language')}</span>
-                <select
-                  value={lang}
-                  onChange={(e) => setLang(e.target.value)}
-                  className="text-sm border border-gray-300 rounded px-2 py-1"
-                >
-                  <option value="zh">{t('zhCN')}</option>
-                  <option value="en">{t('enUS')}</option>
-                </select>
-              </div>
             </div>
           </div>
         </div>
@@ -201,10 +236,8 @@ function AppInner() {
 
               <ImageUploader onImageUpload={handleImageUpload} />
 
-              {/* 联系我组件 */}
-              <div className="mt-12">
-                <ContactBlock />
-              </div>
+              {/* 静态 SEO 场景说明与常见问题（仅首页展示，不影响编辑区） */}
+              <SeoContent />
             </div>
           ) : (
             // 图片编辑区域
@@ -254,9 +287,6 @@ function AppInner() {
                     onExport={handleExport}
                     hasSelections={selections.length > 0}
                   />
-
-                  {/* 联系我组件 */}
-                  <ContactBlock />
                 </div>
               </div>
             </div>
@@ -268,10 +298,46 @@ function AppInner() {
       <footer className="bg-white border-t border-gray-200 mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="text-center text-sm text-gray-500">
-            <p>© 2024 图片打码工具. 所有图片处理均在本地完成，保护您的隐私。</p>
+            <p>© 2025-2026 噪点noisepoint · 图片打码工具. 所有图片处理均在浏览器本地完成，绝不上传服务器，保护您的隐私。</p>
           </div>
         </div>
       </footer>
+
+      {/* 导出引导与公众号口令解锁弹窗 */}
+      <ExportModal
+        isOpen={exportModalOpen}
+        onClose={() => {
+          if (!isExporting) {
+            setExportModalOpen(false);
+            setPendingExportOptions(null);
+          }
+        }}
+        onExportClean={({ justUnlocked }) =>
+          runExport(pendingExportOptions || { format: 'png', quality: 0.9 }, {
+            watermark: false,
+            justUnlocked,
+          })
+        }
+        onExportWatermarked={() =>
+          runExport(pendingExportOptions || { format: 'png', quality: 0.9 }, {
+            watermark: true,
+            justUnlocked: false,
+          })
+        }
+        isExporting={isExporting}
+      />
+
+      {/* 非阻塞提示条 */}
+      {toast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium border bg-white text-gray-800 border-gray-200 flex items-center gap-2 max-w-[90vw]">
+          <span
+            className={`w-2 h-2 rounded-full flex-shrink-0 ${
+              toast.type === 'error' ? 'bg-red-500' : 'bg-green-500'
+            }`}
+          />
+          <span className="truncate">{toast.message}</span>
+        </div>
+      )}
     </div>
   );
 }

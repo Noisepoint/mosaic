@@ -148,10 +148,10 @@ const MosaicCanvas = ({
           // 获取原始图像数据
           const originalImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
 
-          // 计算效果参数（根据缩放调整）
+          // 计算效果参数（按缩放比例同步缩放，保证预览与原图导出所见即所得）
           const effectParam = currentEffect === 'mosaic'
-            ? Math.max(2, Math.floor(mosaicSize / scale))
-            : Math.max(1, Math.floor(blurRadius / scale));
+            ? Math.max(2, Math.round(mosaicSize * scale))
+            : Math.max(1, Math.round(blurRadius * scale));
 
           // 创建调整后的选区（根据缩放调整坐标）
           const adjustedSelections = selections.map(selection => {

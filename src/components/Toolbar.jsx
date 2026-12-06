@@ -60,8 +60,8 @@ const Toolbar = ({
               </label>
               <input
                 type="range"
-                min="2"
-                max="20"
+                min="4"
+                max="60"
                 value={mosaicSize}
                 onChange={(e) => onMosaicSizeChange(Number(e.target.value))}
                 className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
@@ -78,8 +78,8 @@ const Toolbar = ({
               </label>
               <input
                 type="range"
-                min="1"
-                max="15"
+                min="2"
+                max="60"
                 value={blurRadius}
                 onChange={(e) => onBlurRadiusChange(Number(e.target.value))}
                 className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"

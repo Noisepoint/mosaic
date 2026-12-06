@@ -5,6 +5,34 @@
 import { applyEffectsToSelections, exportImage, downloadImage } from './imageUtils.js';
 
 /**
+ * 在导出画布右下角绘制极简清透角标水印（无底框，仅在未解锁直接下载时调用）
+ */
+const drawCornerWatermark = (ctx, width, height, text) => {
+  if (!text) return;
+
+  const fontSize = Math.max(13, Math.min(26, Math.round(Math.min(width, height) * 0.021)));
+  const marginX = Math.max(16, Math.round(fontSize * 1.1));
+  const marginY = Math.max(20, Math.round(height * 0.024));
+  const x = width - marginX;
+  const y = height - marginY;
+
+  ctx.save();
+  ctx.font = `500 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+  ctx.textBaseline = 'bottom';
+  ctx.textAlign = 'right';
+  ctx.lineJoin = 'round';
+
+  // 极轻白色描边 + 低饱和半透明深灰字，白底清透、深底也清晰可读
+  ctx.lineWidth = Math.max(2, Math.round(fontSize * 0.14));
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.strokeText(text, x, y);
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+  ctx.fillText(text, x, y);
+  ctx.restore();
+};
+
+/**
  * 创建处理后的图片并导出
  * @param {Object} imageData - 原始图片数据
  * @param {Array} selections - 选区列表
@@ -22,7 +50,9 @@ export const createExportedImage = async (imageData, selections, effectOptions, 
   const {
     format = 'png',
     quality = 0.9,
-    originalSize = true
+    originalSize = true,
+    watermark = false,
+    watermarkText = 'mosaic.noisepoint.cn'
   } = exportOptions;
 
   return new Promise((resolve, reject) => {
@@ -81,6 +111,11 @@ export const createExportedImage = async (imageData, selections, effectOptions, 
 
           // 绘制处理后的图像
           ctx.putImageData(processedImageData, 0, 0);
+        }
+
+        // 如需角标水印则绘制在右下角
+        if (watermark) {
+          drawCornerWatermark(ctx, canvas.width, canvas.height, watermarkText);
         }
 
         // 导出图片
